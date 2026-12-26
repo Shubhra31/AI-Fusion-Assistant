@@ -1,0 +1,2281 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <title>AI Design Assistant</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #0066cc;
+            --primary-hover: #0052a3;
+            --accent-color: #9c27b0;
+            --accent-hover: #7b1fa2;
+            --bg-color: #f5f5f7;
+            --chat-bg: #ffffff;
+            --text-color: #333333;
+            --user-msg-bg: #0066cc;
+            --user-msg-text: #ffffff;
+            --ai-msg-bg: #f0f2f5;
+            --ai-msg-text: #1a1a1a;
+            --border-color: #e0e0e0;
+            --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+            --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            color: var(--text-color);
+            overflow: hidden;
+        }
+
+        /* --- Global Tab Navigation --- */
+        #main-tabs {
+            background: #ffffff;
+            padding: 0;
+            display: flex;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+            z-index: 20;
+        }
+
+        .tab-btn {
+            flex: 1;
+            background: none;
+            border: none;
+            padding: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #666;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .tab-btn.active {
+            color: var(--primary-color);
+            border-bottom-color: var(--primary-color);
+            background: rgba(0, 102, 204, 0.05);
+        }
+
+        /* --- Views --- */
+        .view-container {
+            flex: 1;
+            display: none;
+            /* hidden by default */
+            flex-direction: column;
+            height: 100%;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .view-container.active {
+            display: flex;
+        }
+
+        /* --- Chat Styles --- */
+        #chat {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: var(--chat-bg);
+            scroll-behavior: smooth;
+        }
+
+        .msg {
+            max-width: 85%;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            line-height: 1.5;
+            position: relative;
+            word-wrap: break-word;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .msg.user {
+            align-self: flex-end;
+            background-color: var(--user-msg-bg);
+            color: var(--user-msg-text);
+            border-bottom-right-radius: 4px;
+        }
+
+        .msg.ai {
+            align-self: flex-start;
+            background-color: var(--ai-msg-bg);
+            color: var(--ai-msg-text);
+            border-bottom-left-radius: 4px;
+        }
+
+        .msg.observer {
+            align-self: center;
+            background-color: #fff8e1;
+            /* Light yellow */
+            color: #5d4037;
+            border: 1px solid #ffe0b2;
+            width: 90%;
+            text-align: center;
+            font-size: 12px;
+        }
+
+        .role {
+            font-size: 10px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            opacity: 0.8;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        #controls {
+            padding: 12px 16px;
+            background: #ffffff;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.03);
+            flex-shrink: 0;
+        }
+
+        textarea {
+            width: 100%;
+            height: 60px;
+            padding: 10px;
+            border: 1px solid #d1d1d1;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 13px;
+            resize: none;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        textarea:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.15);
+        }
+
+        .control-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modes {
+            display: flex;
+            background: #f0f0f0;
+            padding: 2px;
+            border-radius: 6px;
+        }
+
+        .radio-label {
+            padding: 6px 12px;
+            font-size: 12px;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: background 0.2s;
+            color: #555;
+        }
+
+        input[type="radio"] {
+            display: none;
+        }
+
+        input[type="radio"]:checked+.radio-label {
+            background: #ffffff;
+            color: var(--primary-color);
+            font-weight: 600;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        button {
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 500;
+            padding: 8px 14px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: transform 0.1s;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        #sendBtn {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        #uploadBtn {
+            background-color: transparent;
+            color: #555;
+            border: 1px solid #d1d1d1;
+            padding: 7px;
+        }
+
+        /* --- Learning System Styles (Merged) --- */
+        #learning-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            background: #f5f7fa;
+        }
+
+        .learning-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            box-shadow: var(--shadow-md);
+        }
+
+        .learning-header h1 {
+            margin: 0;
+            font-size: 20px;
+        }
+
+        .l-card {
+            background: white;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-val {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+
+        .stat-lbl {
+            font-size: 11px;
+            color: #666;
+        }
+
+        .tool-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .tool-item {
+            background: white;
+            border: 1px solid #eee;
+            border-radius: 8px;
+            padding: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-left: 4px solid #eee;
+        }
+
+        .tool-item:hover {
+            transform: translateX(2px);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .tool-item.mastered {
+            border-left-color: #48bb78;
+            background: #f0fff4;
+        }
+
+        .tool-item.current {
+            border-left-color: var(--primary-color);
+            background: #ebf4ff;
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2);
+        }
+
+        .tool-item.locked {
+            opacity: 0.6;
+            background: #fdfdfd;
+            cursor: not-allowed;
+            border-left-color: #cbd5e0;
+        }
+
+        .l-btn {
+            width: 100%;
+            padding: 10px;
+            margin-top: 8px;
+            background: var(--primary-color);
+            color: white;
+            justify-content: center;
+        }
+
+        .live-suggestion-card {
+            background: #fff;
+            border-left: 4px solid #4a90e2;
+            padding: 12px;
+            margin: 15px 0;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+            animation: slideInRight 0.4s ease-out;
+            display: none;
+        }
+
+        .live-suggestion-card.visible {
+            display: block;
+        }
+
+        .suggestion-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: bold;
+            color: #4a90e2;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        .suggestion-content {
+            font-size: 13px;
+            line-height: 1.5;
+            color: #444;
+        }
+
+        .suggestion-content b,
+        .suggestion-content strong {
+            color: #2c3e50;
+        }
+
+        .pulse-icon {
+            animation: pulse-blue 2s infinite;
+        }
+
+        @keyframes pulse-blue {
+            0% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(74, 144, 226, 0.7);
+            }
+
+            70% {
+                transform: scale(1);
+                box-shadow: 0 0 0 6px rgba(74, 144, 226, 0);
+            }
+
+            100% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(74, 144, 226, 0);
+            }
+        }
+
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        /* Sections inside Learning */
+        .l-section {
+            display: none;
+        }
+
+        .l-section.active {
+            display: block;
+        }
+
+        .upload-preview {
+            max-width: 100%;
+            max-height: 100px;
+            border-radius: 4px;
+            margin-top: 5px;
+        }
+
+        /* Quiz Styling */
+        .quiz-container {
+            margin-top: 20px;
+            border-top: 2px solid #eee;
+            padding-top: 20px;
+        }
+
+        .quiz-question {
+            background: #f8fafc;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 15px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .quiz-question p {
+            margin: 0 0 10px 0;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .options-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .opt-label {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .opt-label:hover {
+            background: #edf2f7;
+            border-color: #cbd5e0;
+        }
+
+        .opt-label input[type="radio"] {
+            margin: 0;
+            cursor: pointer;
+        }
+
+        .opt-label.selected {
+            background: #ebf4ff;
+            border-color: #667eea;
+        }
+
+        .quiz-res {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .quiz-res.pass {
+            background: #f0fff4;
+            color: #2f855a;
+            border: 1px solid #48bb78;
+        }
+
+        .quiz-res.fail {
+            background: #fff5f5;
+            color: #c53030;
+            border: 1px solid #fc8181;
+        }
+
+        /* Premium Result Cards */
+        .result-card {
+            padding: 30px 20px;
+            border-radius: 16px;
+            text-align: center;
+            animation: fadeInAnim 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            margin: 20px 0;
+        }
+
+        .result-card.pass {
+            background: linear-gradient(135deg, #f0fff4 0%, #c6f6d5 100%);
+            border: 2px solid #48bb78;
+        }
+
+        .result-card.fail {
+            background: linear-gradient(135deg, #fff5f5 0%, #fed7d7 100%);
+            border: 2px solid #f56565;
+        }
+
+        .result-card .icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        .result-card h2 {
+            margin: 0 0 10px 0;
+            font-size: 24px;
+            letter-spacing: -0.5px;
+        }
+
+        .result-card .score {
+            font-size: 32px;
+            font-weight: 800;
+            margin-bottom: 15px;
+            color: inherit;
+        }
+
+        .result-card p {
+            margin: 0 0 20px 0;
+            color: #4a5568;
+            font-size: 14px;
+        }
+
+        /* Added Styles */
+        .quiz-intro-box {
+            background: #ffffff;
+            border: 2px dashed var(--primary-color);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            margin: 15px 0;
+        }
+
+        .fadeIn {
+            animation: fadeInAnim 0.5s ease-out forwards;
+        }
+
+        @keyframes fadeInAnim {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Voice Assistant FAB */
+        .voice-fab {
+            position: fixed;
+            bottom: auto;
+            top: 75px;
+            right: 20px;
+            width: 56px;
+            height: 56px;
+            background: linear-gradient(135deg, #FF416C 0%, #FF4B2B 100%);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(255, 65, 108, 0.4);
+            cursor: pointer;
+            z-index: 2000;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .voice-fab:hover {
+            transform: scale(1.1);
+        }
+
+        .voice-fab.active {
+            /* Keep circular */
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            box-shadow: 0 4px 15px rgba(56, 239, 125, 0.4);
+            animation: pulse-ring 1.5s infinite;
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                box-shadow: 0 0 0 0 rgba(56, 239, 125, 0.7);
+            }
+
+            70% {
+                box-shadow: 0 0 0 15px rgba(56, 239, 125, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(56, 239, 125, 0);
+            }
+        }
+
+        #mic-icon {
+            font-size: 24px;
+            color: white;
+            /* Fallback */
+            display: block;
+        }
+
+        /* Voice Wave Animation */
+        .voice-wave {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            height: 20px;
+        }
+
+        .voice-wave.hidden {
+            display: none;
+        }
+
+        .voice-wave span {
+            display: block;
+            width: 4px;
+            height: 100%;
+            background: white;
+            border-radius: 2px;
+            animation: wave 1s ease-in-out infinite;
+        }
+
+        .voice-wave span:nth-child(2) {
+            animation-delay: 0.1s;
+        }
+
+        .voice-wave span:nth-child(3) {
+            animation-delay: 0.2s;
+        }
+
+        @keyframes wave {
+
+            0%,
+            100% {
+                height: 4px;
+            }
+
+            50% {
+                height: 20px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Top Tabs -->
+    <div id="main-tabs">
+        <button id="tab-chat" class="tab-btn active" onclick="switchTab('chat')">💬 AI Chat</button>
+        <button id="tab-learning" class="tab-btn" onclick="switchTab('learning')">🎓 Learning Mode</button>
+        <button id="tab-eco" class="tab-btn" onclick="switchTab('eco')">💰 Cost Estimation</button>
+    </div>
+
+    <!-- Chat View -->
+    <div id="chat-view" class="view-container active">
+        <div id="chat"></div>
+        <div id="controls">
+            <textarea id="prompt" placeholder="Type request... ('Create box 50mm') or ask for help"></textarea>
+            <div class="control-bar">
+                <div class="modes">
+                    <label><input type="radio" name="mode" value="Guide" checked><span
+                            class="radio-label">Guide</span></label>
+                    <label><input type="radio" name="mode" value="Agent"><span class="radio-label">Agent</span></label>
+                </div>
+                <div class="actions">
+                    <input type="file" id="imageInput" accept="image/*" style="display: none;"
+                        onchange="handleImageUpload(event)">
+                    <button id="uploadBtn" onclick="document.getElementById('imageInput').click()"
+                        title="Upload Image">📷</button>
+                    <button id="sendBtn" onclick="sendMessage()">Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Learning View -->
+    <div id="learning-view" class="view-container">
+        <div id="learning-content">
+            <!-- Dashboard -->
+            <div id="l-dashboard" class="l-section active">
+                <div class="learning-header">
+                    <h1>🎓 Your Progress</h1>
+                    <div style="font-size:12px; opacity:0.9; margin-top:4px">Level <span id="lvl-num">1</span>
+                        Student
+                    </div>
+                </div>
+
+                <div class="l-card">
+                    <div class="stat-grid">
+                        <div class="stat-item">
+                            <div class="stat-val" id="stat-mastered">0</div>
+                            <div class="stat-lbl">Mastered</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-val" id="stat-score">-</div>
+                            <div class="stat-lbl">Avg Score</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="l-card" style="text-align:center">
+                    <h3 style="margin:0 0 8px 0; font-size:14px; color:#555">Current Lesson</h3>
+                    <div id="current-tool-display" style="font-size:16px; font-weight:bold; margin-bottom:8px">None
+                    </div>
+                    <button class="l-btn" onclick="resumeLearning()">Continue Learning</button>
+                </div>
+
+                <h3 style="font-size:14px; margin:10px 0;">Available Tools</h3>
+                <div id="tool-list" class="tool-list"></div>
+
+            </div>
+
+            <!-- Lesson Content -->
+            <div id="l-lesson" class="l-section">
+                <button onclick="showSection('l-dashboard')"
+                    style="background:none; color:#666; padding:0; margin-bottom:10px">← Back to Dashboard</button>
+                <div class="l-card">
+                    <h2 id="lesson-title" style="margin-top:0">Lesson</h2>
+                    <div id="lesson-body"></div>
+                </div>
+                <button class="l-btn" id="btn-lesson-practice" onclick="startPractice()">Start Practice 🎯</button>
+            </div>
+
+            <!-- Practice/Test -->
+            <div id="l-practice" class="l-section">
+                <button onclick="showSection('l-lesson')"
+                    style="background:none; color:#666; padding:0; margin-bottom:10px">← Back to Lesson</button>
+                <div class="l-card">
+                    <h2 id="practice-title" style="margin-top:0">Practice</h2>
+                    <div id="practice-body"></div>
+                </div>
+
+                <!-- Live AI Feedback Area -->
+                <div id="live-ai-suggestion" class="live-suggestion-card">
+                    <div class="suggestion-header">
+                        <span class="pulse-icon"
+                            style="width:8px; height:8px; background:#4a90e2; border-radius:50%"></span>
+                        <span>AI LIVE ASSISTANT</span>
+                    </div>
+                    <div id="suggestion-text" class="suggestion-content">
+                        Observing your work...
+                    </div>
+                </div>
+
+                <button class="l-btn" onclick="checkWork()">Check My Work ✓</button>
+                <div id="feedback-area" style="display:none; margin-top:20px;" class="l-card"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sustainability View -->
+    <div id="eco-view" class="view-container">
+        <div style="padding: 20px; overflow-y: auto;">
+            <div class="result-card pass" style="text-align: left; margin-bottom: 20px; border-color: #48bb78;">
+                <h2 style="font-size: 18px; margin-bottom: 5px; color: #276749;">🌱 Eco-Impact Dashboard</h2>
+                <p style="font-size: 13px; margin:0">Real-time cost & carbon analysis</p>
+            </div>
+
+            <div class="l-card">
+                <label
+                    style="font-size: 12px; font-weight: 600; color: #666; display: block; margin-bottom: 8px;">SELECT
+                    MATERIAL</label>
+                <select id="material-select"
+                    style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #ddd; font-size: 14px; background: white;"
+                    onchange="changeMaterial(this.value)">
+                    <option value="Steel">Steel (Standard)</option>
+                    <option value="Aluminum">Aluminum (Lightweight)</option>
+                    <option value="Titanium">Titanium (Premium)</option>
+                    <option value="PLA Plastic">PLA Plastic (3D Print)</option>
+                    <option value="ABS Plastic">ABS Plastic (Durable)</option>
+                    <option value="Wood">Wood (Sustainable)</option>
+                </select>
+            </div>
+
+            <div class="stat-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 15px;">
+                <div class="l-card" style="text-align: center; margin:0; padding: 15px;">
+                    <div class="stat-val" id="eco-cost" style="color: #2d3748;">$0.00</div>
+                    <div class="stat-lbl">Estimated Cost</div>
+                    <div id="eco-unit-cost" style="font-size: 10px; color: #718096; margin-top: 4px;">($0/kg)</div>
+                </div>
+                <div class="l-card" style="text-align: center; margin:0; padding: 15px;">
+                    <div class="stat-val" id="eco-mass" style="color: #2d3748;">0g</div>
+                    <div class="stat-lbl">Total Mass</div>
+                    <div id="eco-density" style="font-size: 10px; color: #718096; margin-top: 4px;">(0g/cm³)</div>
+                </div>
+            </div>
+
+            <div class="l-card" style="text-align: center; padding: 20px;">
+                <div class="stat-lbl" style="margin-bottom: 5px;">🌱 SUSTAINABILITY - CARBON FOOTPRINT</div>
+                <div class="stat-val" id="eco-co2" style="font-size: 32px; color: #e53e3e;">0.0</div>
+                <div style="font-size: 12px; color: #718096;">kg CO2e</div>
+                <div style="margin-top: 10px; font-size: 13px; color: #4a5568;">
+                    <strong>3D Print Filament:</strong> <span id="eco-filament">0g</span>
+                </div>
+
+                <div style="margin-top: 15px; height: 6px; background: #eee; border-radius: 3px; overflow: hidden;">
+                    <div id="eco-bar" style="width: 0%; height: 100%; background: #e53e3e; transition: width 0.5s;">
+                    </div>
+                </div>
+                <div
+                    style="display: flex; justify-content: space-between; font-size: 10px; color: #a0aec0; margin-top: 4px;">
+                    <span>Eco-Friendly</span>
+                    <span>High Impact</span>
+                </div>
+            </div>
+
+            <div class="l-card" id="eco-recommendation"
+                style="font-size: 13px; line-height: 1.5; color: #4a5568; background: #ebf8ff; border: 1px solid #bee3f8;">
+                💡 <b>Tip:</b> Select a material to see impact.
+            </div>
+
+            <button class="l-btn" onclick="refreshEcoStats()"
+                style="background: white; color: #666; border: 1px solid #ddd; margin-top: 10px;">🔄 Refresh
+                Data</button>
+        </div>
+    </div>
+
+    <!-- Voice Bubble & Button -->
+    <style>
+        .voice-feedback-bubble {
+            position: fixed;
+            bottom: auto;
+            top: 140px;
+            right: 20px;
+            width: 260px;
+            background: #fff;
+            padding: 12px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+            font-size: 14px;
+            color: #333;
+            z-index: 2100;
+            display: none;
+            border: 1px solid #e0e0e0;
+            line-height: 1.4;
+            pointer-events: none;
+        }
+
+        .voice-feedback-bubble.visible {
+            display: block;
+            animation: pop-in 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes pop-in {
+            from {
+                opacity: 0;
+                transform: translateY(10px) scale(0.9);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+    </style>
+
+    <div id="voice-feedback-bubble" class="voice-feedback-bubble">
+        Waiting...
+    </div>
+
+    <div id="voice-assistant-fab" class="voice-fab" onclick="toggleVoice()">
+        <span id="mic-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="white" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z" />
+                <path
+                    d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z" />
+            </svg>
+        </span>
+        <div id="voice-wave" class="voice-wave hidden">
+            <span></span><span></span><span></span>
+        </div>
+    </div>
+
+    <script>
+        // --- Global Learning State ---
+        window.LearningState = {
+            currentToolId: null,
+            currentLesson: null,
+            currentExerciseId: null,
+            currentCriteria: {},
+            allTools: [],
+            isSubmitting: false
+        };
+
+        /* --- TABS --- */
+        function switchTab(tabName) {
+            // Update buttons
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            const btn = document.getElementById('tab-' + tabName);
+            if (btn) btn.classList.add('active');
+
+            // Update views
+            document.querySelectorAll('.view-container').forEach(v => v.classList.remove('active'));
+            const view = document.getElementById(tabName + '-view'); // e.g. chat-view, eco-view
+            if (view) view.classList.add('active');
+
+            // Specific logic
+            if (tabName === 'learning') {
+                sendToFusion('getProgress', '{}');
+                sendToFusion('getCurriculum', '{}');
+            } else if (tabName === 'eco') {
+                refreshEcoStats();
+            }
+        }
+
+        /* --- SUSTAINABILITY --- */
+        function changeMaterial(matName) {
+            sendToFusion('setSustainabilityMaterial', JSON.stringify({ material: matName }));
+        }
+
+        function refreshEcoStats() {
+            sendToFusion('getSustainabilityStats', '{}');
+        }
+
+        function updateEcoDashboard(data) {
+            if (!data.ok) {
+                document.getElementById('eco-recommendation').innerHTML = "⚠️ " + (data.error || "Error calculating stats");
+                return;
+            }
+
+            // Update Values
+            document.getElementById('eco-cost').innerText = "$" + data.cost_usd;
+            // Update Unit Cost display
+            if (data.material_cost_per_kg !== undefined) {
+                document.getElementById('eco-unit-cost').innerText = "($" + data.material_cost_per_kg + "/kg)";
+            }
+
+            // Mass formatting
+            let mass = data.mass_kg;
+            let massStr = mass < 1 ? (mass * 1000).toFixed(0) + "g" : mass.toFixed(2) + "kg";
+            document.getElementById('eco-mass').innerText = massStr;
+
+            // Update Density display
+            if (data.material_density !== undefined) {
+                document.getElementById('eco-density').innerText = "(" + data.material_density + "g/cm³)";
+            }
+
+            document.getElementById('eco-co2').innerText = data.co2_kg;
+
+            // FIX: Update Filament Usage
+            if (data.filament_g !== undefined) {
+                document.getElementById('eco-filament').innerText = data.filament_g + "g";
+            }
+
+            // Update Bar Color & Width
+            // Scale: 0-10kg CO2 is the range for simple parts
+            let co2 = data.co2_kg;
+            let pct = Math.min(100, (co2 / 5.0) * 100);
+            let bar = document.getElementById('eco-bar');
+            let co2Text = document.getElementById('eco-co2');
+
+            bar.style.width = pct + "%";
+
+            if (co2 < 0.5) {
+                bar.style.background = "#48bb78"; // Green
+                co2Text.style.color = "#48bb78";
+            } else if (co2 < 2.0) {
+                bar.style.background = "#ecc94b"; // Yellow
+                co2Text.style.color = "#d69e2e";
+            } else {
+                bar.style.background = "#f56565"; // Red
+                co2Text.style.color = "#c53030";
+            }
+
+            // Recommendations
+            let msg = "";
+            if (data.material === "PLA Plastic") msg = "✅ PLA is a biodegradable option good for prototyping.";
+            else if (data.material === "Titanium") msg = "⚠️ Titanium has a very high carbon footprint. Use only if necessary.";
+            else if (data.material === "Aluminum") msg = "♻️ Aluminum creates less CO2 than Steel but costs more.";
+            else if (data.material === "Steel") msg = "ℹ️ Steel is standard. Consider Aluminum for weight reduction.";
+            else msg = `Analysis for ${data.material} active based on ${data.body_count} bodies.`;
+
+            document.getElementById('eco-recommendation').innerHTML = msg;
+        }
+
+        /* --- FUSION BRIDGE --- */
+
+        // Listen for messages from Python
+        window.fusionJavaScriptHandler = {
+            handle: function (action, dataStr) {
+                try {
+                    const data = JSON.parse(dataStr);
+                    if (action === 'chat') {
+                        // This path is usually for direct chat responses, not used for live feedback
+                        // The main chat response is handled by the fusionSend callback
+                        return "OK";
+                    }
+                    else if (action === 'send') { // Legacy
+                        // This was likely for older direct messages, now handled by postMessage or specific callbacks
+                        return "OK";
+                    }
+                    else if (action === 'live_suggestion') {
+                        showLiveSuggestion(data.error_type, data.message);
+                        return "OK";
+                    }
+                    else if (action === 'observer_message') {
+                        addMessage('observer', data.message);
+                        return "OK";
+                    }
+                    else if (action === 'update_progress') {
+                        updateProgress(data);
+                        return "OK";
+                    }
+                    else if (action === 'update_curriculum') {
+                        renderCurriculum(data);
+                        return "OK";
+                    }
+                    else if (action === 'update_eco_dashboard') {
+                        updateEcoDashboard(data);
+                        return "OK";
+                    }
+                } catch (e) {
+                    console.error("fusionJavaScriptHandler error:", e);
+                }
+                return "OK";
+            }
+        };
+
+        // NEW: Event listener for window.postMessage (from Python executeJavaScript)
+        window.addEventListener('message', function (event) {
+            let msg = event.data;
+            // If string, parse it
+            if (typeof msg === 'string') {
+                try { msg = JSON.parse(msg); } catch (e) { }
+            }
+
+            if (msg.action === 'live_suggestion') {
+                try {
+                    let payload = JSON.parse(msg.data);
+                    showLiveSuggestion(payload.error_type, payload.message);
+                } catch (e) {
+                    // Fallback for simple format
+                    showLiveSuggestion('info', msg.message);
+                }
+            }
+            else if (msg.action === 'observer_message') {
+                addMessage('observer', msg.message);
+            }
+            // Add other handlers here if needed
+        });
+
+        // Main Bridge Function
+        function sendToFusion(action, data, callback) { // Added callback parameter
+            try {
+                // Determine if we are in Fusion context
+                if (window.adsk) {
+                    const dataStr = (typeof data === 'string') ? data : JSON.stringify(data || {});
+                    adsk.fusionSendData(action, dataStr).then(response => {
+                        let res = JSON.parse(response);
+
+                        // Handle Return Data IMMEDIATELY
+                        if (action === 'getSustainabilityStats' || action === 'setSustainabilityMaterial') {
+                            updateEcoDashboard(res);
+                        }
+                        else if (action === 'getProgress') {
+                            updateProgress(res);
+                        }
+                        else if (action === 'getCurriculum') {
+                            renderCurriculum(res);
+                        }
+                        // Call the provided callback if it exists
+                        if (callback) {
+                            callback(res);
+                        }
+                    }).catch(err => {
+                        console.error("Fusion bridge promise error:", err);
+                        if (callback) callback({ error: "System Error", details: err });
+                    });
+                } else {
+                    console.log("SEND TO FUSION (simulated):", action, data);
+                    // Simulate response for development if not in Fusion
+                    if (callback) {
+                        setTimeout(() => {
+                            if (action === 'getCurriculum') {
+                                callback({ tools: [], mastered_tools: [], current_level: 1, average_score: 0 });
+                            } else if (action === 'getProgress') {
+                                callback({ mastered_tools: [], current_level: 1, average_score: 0 });
+                            } else if (action === 'getSustainabilityStats') {
+                                callback({ ok: true, cost_usd: "1.23", mass_kg: 0.05, co2_kg: 0.1, material: "Steel", body_count: 1 });
+                            } else {
+                                callback({ status: "simulated success" });
+                            }
+                        }, 100);
+                    }
+                }
+            } catch (e) {
+                console.error("Fusion bridge error", e);
+                if (callback) callback({ error: "JS Exception", details: e.message });
+            }
+        }
+
+        // Alias for backward compatibility
+        window.fusionSend = sendToFusion;
+
+        // --- Chat Logic ---
+        var isSending = false;
+        window.sendMessage = function () {
+            if (isSending) return;
+            var input = document.getElementById('prompt');
+            var text = input.value.trim();
+            if (!text) return;
+
+            isSending = true;
+            document.getElementById('sendBtn').textContent = '...';
+
+            var mode = document.querySelector('input[name="mode"]:checked').value;
+            addMessage('You', text, 'user');
+            input.value = '';
+
+            var payload = JSON.stringify({ prompt: text, mode: mode, msg_id: 'm' + Date.now() });
+
+            sendToFusion('chat', payload, function (result) { // Changed fusionSend to sendToFusion
+                isSending = false;
+                document.getElementById('sendBtn').textContent = 'Send';
+
+                // Parse for [[LOAD_LESSON:xxx]]
+                const lessonMatch = result.match(/\[\[LOAD_LESSON:(.*?)\]\]/);
+                if (lessonMatch) {
+                    const toolId = lessonMatch[1];
+                    result = result.replace(lessonMatch[0], "").trim();
+
+                    // Trigger lesson load
+                    const learnTabBtn = document.getElementById('tab-learning');
+                    if (learnTabBtn) learnTabBtn.click();
+                    setTimeout(() => {
+                        if (window.loadLesson) window.loadLesson(toolId);
+                    }, 500);
+                }
+
+                addMessage('AI (' + mode + ')', result, 'ai');
+            });
+        }
+
+        function addMessage(sender, text, type) {
+            var chat = document.getElementById('chat');
+            var div = document.createElement('div');
+            div.className = 'msg ' + type;
+            div.innerHTML = '<div class="role">' + sender + '</div>' + text.replace(/\n/g, '<br>');
+            chat.appendChild(div);
+            chat.scrollTop = chat.scrollHeight;
+
+            // Speak AI responses if voice mode is active
+            if (type === 'ai' && voiceModeEnabled) {
+                speakText(text);
+            }
+        }
+
+        // --- Voice Input with Web Speech API ---
+        let recognition = null;
+        let isRecording = false;
+        let speechSynthesis = window.speechSynthesis;
+        let voiceModeEnabled = false; // Track if voice mode is active
+
+        function initVoiceRecognition() {
+            // Check browser support
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+            if (!SpeechRecognition) {
+                console.warn('Speech Recognition not supported in this browser');
+                return false;
+            }
+
+            recognition = new SpeechRecognition();
+
+            // Configure for better noise handling
+            recognition.continuous = false; // Stop after one phrase
+            recognition.interimResults = false; // Only final results
+            recognition.maxAlternatives = 1;
+            recognition.lang = 'en-US'; // Set language
+
+            recognition.onstart = function () {
+                isRecording = true;
+                const voiceFab = document.getElementById('voice-assistant-fab');
+                const voiceWave = document.getElementById('voice-wave');
+
+                voiceFab.classList.add('active');
+                if (voiceWave) voiceWave.classList.remove('hidden');
+
+                // Show feedback bubble
+                const bubble = document.getElementById('voice-feedback-bubble');
+                if (bubble) {
+                    bubble.textContent = '🎤 Listening...';
+                    bubble.classList.add('visible');
+                }
+            };
+
+            recognition.onresult = function (event) {
+                const transcript = event.results[0][0].transcript;
+                const confidence = event.results[0][0].confidence;
+
+                // Show what was heard
+                const bubble = document.getElementById('voice-feedback-bubble');
+                if (bubble) {
+                    bubble.textContent = `Heard: "${transcript}" (${Math.round(confidence * 100)}%)`;
+                }
+
+                // Only accept if confidence is reasonable (helps with noise)
+                if (confidence > 0.5) {
+                    const promptInput = document.getElementById('prompt');
+                    promptInput.value = transcript;
+
+                    // Auto-send the message after 1 second
+                    setTimeout(() => {
+                        sendMessage();
+                        if (bubble) {
+                            bubble.textContent = '✅ Sent! Waiting for response...';
+                        }
+                    }, 1000);
+                } else {
+                    if (bubble) {
+                        bubble.textContent = '⚠️ Low confidence. Try again in quieter area.';
+                    }
+                }
+            };
+
+            recognition.onerror = function (event) {
+                console.error('Speech recognition error:', event.error);
+                stopVoiceRecording();
+
+                const bubble = document.getElementById('voice-feedback-bubble');
+                if (event.error === 'no-speech') {
+                    if (bubble) bubble.textContent = '❌ No speech detected. Try again.';
+                } else if (event.error === 'audio-capture') {
+                    if (bubble) bubble.textContent = '❌ Microphone not accessible.';
+                } else if (event.error === 'not-allowed') {
+                    if (bubble) bubble.textContent = '❌ Microphone permission denied.';
+                }
+
+                // Hide bubble after 3 seconds
+                setTimeout(() => {
+                    if (bubble) bubble.classList.remove('visible');
+                }, 3000);
+            };
+
+            recognition.onend = function () {
+                stopVoiceRecording();
+
+                // Hide bubble after 4 seconds (longer to show "Sent!" message)
+                setTimeout(() => {
+                    const bubble = document.getElementById('voice-feedback-bubble');
+                    if (bubble) bubble.classList.remove('visible');
+                }, 4000);
+            };
+
+            return true;
+        }
+
+        function toggleVoice() {
+            if (!recognition) {
+                const initialized = initVoiceRecognition();
+                if (!initialized) {
+                    alert('Voice input not supported in this browser. Please use Chrome, Edge, or Safari.');
+                    return;
+                }
+            }
+
+            // Toggle voice mode
+            voiceModeEnabled = !voiceModeEnabled;
+
+            if (voiceModeEnabled && !isRecording) {
+                // Start listening
+                try {
+                    recognition.start();
+                } catch (e) {
+                    console.error('Failed to start recognition:', e);
+                    stopVoiceRecording();
+                    voiceModeEnabled = false;
+                }
+            } else {
+                // Stop listening
+                if (isRecording) {
+                    recognition.stop();
+                }
+                voiceModeEnabled = false;
+            }
+        }
+
+        function stopVoiceRecording() {
+            isRecording = false;
+            const voiceFab = document.getElementById('voice-assistant-fab');
+            const voiceWave = document.getElementById('voice-wave');
+
+            voiceFab.classList.remove('active');
+            if (voiceWave) voiceWave.classList.add('hidden');
+        }
+
+        // Text-to-Speech for AI responses
+        function speakText(text) {
+            if (!voiceModeEnabled) return; // Only speak if voice mode is active
+
+            // Cancel any ongoing speech
+            speechSynthesis.cancel();
+
+            // Clean text (remove markdown, special chars)
+            let cleanText = text.replace(/[*_`#]/g, '');
+            cleanText = cleanText.replace(/\n/g, '. ');
+
+            // Limit length to avoid very long responses
+            if (cleanText.length > 500) {
+                cleanText = cleanText.substring(0, 500) + '... Response truncated for voice.';
+            }
+
+            const utterance = new SpeechSynthesisUtterance(cleanText);
+            utterance.rate = 1.0; // Normal speed
+            utterance.pitch = 1.0;
+            utterance.volume = 1.0;
+
+            // Use a pleasant voice if available
+            const voices = speechSynthesis.getVoices();
+            const preferredVoice = voices.find(v => v.lang.startsWith('en') && v.name.includes('Female')) || voices[0];
+            if (preferredVoice) {
+                utterance.voice = preferredVoice;
+            }
+
+            speechSynthesis.speak(utterance);
+        }
+
+        function handleImageUpload(e) {
+            var file = e.target.files[0];
+            if (!file) return;
+            // Preview
+            var chat = document.getElementById('chat');
+            var div = document.createElement('div');
+            div.className = 'msg user';
+            div.innerHTML = '<div class="role">Image Upload</div><img src="' + URL.createObjectURL(file) + '" class="upload-preview"><div>' + file.name + '</div>';
+            chat.appendChild(div);
+
+            // Send metadata (placeholder)
+            fusionSend('image_upload', {}, function (res) {
+                addMessage('System', 'Image uploaded successfully. You can now ask me to trace it.', 'ai');
+            });
+        }
+
+        // --- Learning System Logic ---
+        // --- Learning System Logic ---
+        window.showSection = function (id) {
+            document.querySelectorAll('.l-section').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+
+            // Stop monitoring if leaving practice
+            if (id !== 'l-practice' && window.isMonitoring) {
+                window.isMonitoring = false;
+                window.fusionSend('stopMonitoring', {});
+                document.getElementById('live-ai-suggestion').classList.remove('visible');
+            }
+        }
+
+        // Helper to check unlock status
+        window.isToolUnlocked = function (tool, masteredIds) {
+            if (!tool.prerequisites || tool.prerequisites.length === 0) return true;
+            // Check if ALL prereqs are in mastered list
+            return tool.prerequisites.every(pId => masteredIds.includes(pId));
+        }
+
+        window.renderCurriculum = function (data) {
+            if (!data || !data.tools) return;
+            window.LearningState.allTools = data.tools; // Store globally
+            var masteredIds = data.mastered_tools || [];
+            var currentToolId = data.current_tool;
+
+            // Update stats
+            if (document.getElementById('stat-mastered')) document.getElementById('stat-mastered').textContent = masteredIds.length;
+            if (document.getElementById('lvl-num')) document.getElementById('lvl-num').textContent = data.current_level || 1;
+            if (document.getElementById('stat-score')) {
+                // Show score if there are any mastered tools or recorded scores
+                const score = data.average_score;
+                const hasData = (data.mastered_tools > 0 || score > 0 || (data.tool_scores && Object.keys(data.tool_scores).length > 0));
+                document.getElementById('stat-score').textContent = hasData ? score + '%' : '-';
+            }
+
+            // Render List
+            var list = document.getElementById('tool-list');
+            if (!list) return;
+            list.innerHTML = '';
+
+            data.tools.forEach(tool => {
+                var isMastered = masteredIds.includes(tool.id);
+                var isUnlocked = window.isToolUnlocked(tool, masteredIds);
+                var isCurrent = (tool.id === currentToolId);
+
+                var div = document.createElement('div');
+                var classes = 'tool-item';
+                if (isMastered) classes += ' mastered';
+                else if (isCurrent) classes += ' current';
+                else if (!isUnlocked) classes += ' locked';
+
+                div.className = classes;
+
+                var statusIcon = isMastered ? '✅ ' : (isCurrent ? '⭐ ' : (isUnlocked ? '🔓 ' : '🔒 '));
+                var content = '<strong>' + statusIcon + tool.name + '</strong>';
+
+                // Show score if available
+                if (data.tool_scores && data.tool_scores[tool.id]) {
+                    content += ' <span style="float:right; font-size:10px; background:#edf2f7; padding:2px 6px; border-radius:10px; color:#4a5568">' + data.tool_scores[tool.id] + '%</span>';
+                }
+
+                content += '<div style="font-size:11px; color:#666">' + (tool.description || 'Learn how to use this tool.') + '</div>';
+
+                if (!isUnlocked) {
+                    content += '<div style="font-size:10px; color:#e53e3e; margin-top:4px; font-weight:600">Locked (Finish previous tools)</div>';
+                } else if (isCurrent && !isMastered) {
+                    content += '<div style="font-size:10px; color:var(--primary-color); margin-top:4px; font-weight:600">Current Step ➔</div>';
+                }
+
+                div.innerHTML = content;
+
+                div.onclick = function () {
+                    if (isUnlocked) {
+                        window.loadLesson(tool.id);
+                    } else {
+                        var prereqs = (tool.prerequisites || []).map(p => window.formatToolName(p)).join(", ");
+                        alert("Locked! Please complete: " + prereqs);
+                    }
+                };
+                list.appendChild(div);
+            });
+
+            if (currentToolId) {
+                var display = document.getElementById('current-tool-display');
+                if (display) display.textContent = window.formatToolName(currentToolId);
+                window.LearningState.currentToolId = currentToolId;
+            }
+        }
+
+        window.loadLearningData = function () {
+            window.fusionSend('getCurriculum', {}, function (data) {
+                window.renderCurriculum(data);
+            });
+        }
+
+        window.formatText = function (text) {
+            if (!text) return '';
+            // cleanup encoding artifacts and newlines
+            var cleaned = text.replace(/â€¢/g, '•')  // fix bullets
+                .replace(/â€“/g, '-')  // fix dashes
+                .replace(/â€™/g, "'")  // fix quotes
+                .replace(/\u00E2\u20AC\u00A2/g, '•'); // Unicode catch-all
+            return cleaned.replace(/\n/g, '<br>');
+        }
+
+        window.loadLesson = function (toolId) {
+            window.LearningState.currentToolId = toolId;
+            window.fusionSend('startTool', { tool_id: toolId });
+
+            window.fusionSend('getLesson', { tool_id: toolId }, function (lesson) {
+                window.LearningState.currentLesson = lesson; // Store globally
+                document.getElementById('lesson-title').textContent = lesson.tool_name || 'Lesson';
+
+                var html = '';
+                if (lesson.sections) {
+                    html += '<div id="lesson-theory-container">';
+                    lesson.sections.forEach(s => {
+                        html += '<h4>' + s.title + '</h4>';
+                        if (s.content) html += '<p>' + window.formatText(s.content) + '</p>';
+                        if (s.steps) {
+                            html += '<ol class="steps-list" style="margin-left:20px; margin-bottom:10px">';
+                            s.steps.forEach(st => html += '<li>' + window.formatText(st) + '</li>');
+                            html += '</ol>';
+                        }
+                        if (s.tips) {
+                            html += '<ul class="tips-list" style="color:#2f855a; font-size:13px; margin-left:20px; margin-bottom:10px">';
+                            s.tips.forEach(t => html += '<li>💡 ' + window.formatText(t) + '</li>');
+                            html += '</ul>';
+                        }
+                    });
+                    html += '</div>';
+                }
+
+                // Append Quiz if one exists
+                if (lesson.quiz && lesson.quiz.questions && lesson.quiz.questions.length > 0) {
+                    const quizThreshold = lesson.quiz.passing_score || 70;
+                    html += '<div class="quiz-container" id="quiz-area">';
+                    html += '<h3>🧠 Knowledge Check</h3>';
+                    html += '<div id="quiz-summary-top" style="display:none; margin-bottom:15px; padding:10px; border-radius:8px; text-align:center; font-weight:bold; font-size:16px;"></div>';
+                    html += '<div id="quiz-intro-section" class="quiz-intro-box">';
+                    html += '<p>Pass this quiz with <strong>' + quizThreshold + '%</strong> or higher to unlock the next session!</p>';
+                    html += '<button class="l-btn" onclick="window.startQuizUI()">Start Quiz</button>';
+                    html += '</div>';
+
+                    html += '<div id="quiz-questions-wrapper" style="display:none;" class="fadeIn">';
+
+                    lesson.quiz.questions.forEach((q, qIdx) => {
+                        html += '<div class="quiz-question" id="q-block-' + qIdx + '">';
+                        html += '<p><strong>Q' + (qIdx + 1) + ':</strong> ' + q.question + '</p>';
+                        html += '<div class="options-list">';
+                        q.options.forEach((opt, oIdx) => {
+                            html += '<label class="opt-label" id="label-' + qIdx + '-' + oIdx + '">';
+                            html += '<input type="radio" name="q-' + qIdx + '" value="' + oIdx + '" onchange="window.highlightOption(' + qIdx + ',' + oIdx + ')"> ';
+                            html += opt;
+                            html += '</label>';
+                        });
+                        html += '</div>';
+                        html += '<div id="expl-' + qIdx + '" class="quiz-explanation" style="display:none; margin-top:10px; font-size:12px; font-style:italic; padding:8px; background:rgba(0,0,0,0.05); border-radius:4px;"></div>';
+                        html += '</div>';
+                    });
+
+                    html += '<button class="l-btn" id="btn-submit-quiz-lesson" onclick="window.submitQuiz(\'' + toolId + '\',' + quizThreshold + ')">Submit Answers</button>';
+                    html += '</div>';
+                    html += '<div id="quiz-feedback" class="quiz-res" style="display:none"></div>';
+                    html += '</div>';
+                }
+
+                document.getElementById('lesson-body').innerHTML = html;
+
+                const practiceBtn = document.getElementById('btn-lesson-practice');
+                if (practiceBtn) {
+                    var toolInfo = (window.LearningState.allTools || []).find(t => t.id === toolId);
+                    var quizPassed = toolInfo ? toolInfo.quiz_passed : false;
+
+                    // Logic: Hide practice button if quiz exists and NOT passed yet
+                    if (toolId === 'fusion_overview') {
+                        practiceBtn.style.display = 'none';
+                    } else if (lesson.quiz && !quizPassed) {
+                        practiceBtn.style.display = 'none';
+                    } else {
+                        practiceBtn.style.display = 'block';
+                    }
+                }
+
+                window.showSection('l-lesson');
+            });
+        }
+
+        // Global function for starting quiz
+        window.startQuizUI = function () {
+            var theory = document.getElementById('lesson-theory-container');
+            if (theory) theory.style.display = 'none';
+
+            document.getElementById('quiz-intro-section').style.display = 'none';
+            document.getElementById('quiz-questions-wrapper').style.display = 'block';
+
+            // Scroll to the start of the quiz questions
+            var container = document.getElementById('learning-content');
+            if (container) container.scrollTop = 0;
+        };
+
+        // Helper for radio buttons
+        window.highlightOption = function (qIdx, oIdx) {
+            // Unselect others in this question
+            document.querySelectorAll('label[id^="label-' + qIdx + '-"]').forEach(l => l.classList.remove('selected'));
+            // Select this one
+            document.getElementById('label-' + qIdx + '-' + oIdx).classList.add('selected');
+        };
+
+        window.submitQuiz = function (toolId, threshold) {
+            if (window.LearningState.isSubmitting) return;
+
+            var lesson = window.LearningState.currentLesson;
+            if (!lesson || !lesson.quiz) return;
+
+            var subBtn = document.getElementById('btn-submit-quiz-lesson');
+            if (subBtn) {
+                subBtn.disabled = true;
+                subBtn.textContent = 'Processing...';
+            }
+            window.LearningState.isSubmitting = true;
+
+            var correct = 0;
+            var total = lesson.quiz.questions.length;
+
+            lesson.quiz.questions.forEach((q, i) => {
+                var selected = document.querySelector('input[name="q-' + i + '"]:checked');
+                if (selected && parseInt(selected.value) === q.answer_index) {
+                    correct++;
+                }
+            });
+
+            var score = Math.round((correct / total) * 100);
+            var fb = document.getElementById('quiz-feedback');
+            if (fb) {
+                fb.style.display = 'block';
+                fb.innerHTML = '<div style="padding:10px">Calculating score...</div>';
+            }
+
+            var passingThreshold = parseInt(threshold) || 70;
+            console.log("Submitting quiz:", { score: score, threshold: passingThreshold });
+
+            window.fusionSend('submitQuiz', { tool_id: toolId, score: parseInt(score), passing_threshold: passingThreshold }, function (res) {
+                window.LearningState.isSubmitting = false;
+
+                // Robust check for result
+                var result = res ? (res.result || (res.passed !== undefined ? res : null)) : null;
+
+                if (!result || res.error) {
+                    if (subBtn) {
+                        subBtn.disabled = false;
+                        subBtn.textContent = 'Submit Answers';
+                    }
+                    var errDetail = res ? (res.error || "Unexpected response format") : "No response from system";
+                    if (fb) fb.innerHTML = '<div style="color:red; margin-top:10px">Submission Error: ' + errDetail + '</div>';
+                    return;
+                }
+
+                // Unified Passing Logic: Check result.passed which comes from backend
+                var isPassed = !!result.passed;
+                var isMastered = !!result.mastered;
+
+                if (fb) {
+                    fb.innerHTML = '';
+                    var resHtml = '';
+
+                    // Populate Top Summary
+                    var topSum = document.getElementById('quiz-summary-top');
+                    if (topSum) {
+                        topSum.style.display = 'block';
+                        topSum.style.background = isPassed ? "rgba(72, 187, 120, 0.1)" : "rgba(245, 101, 101, 0.1)";
+                        topSum.style.color = isPassed ? "#2f855a" : "#c53030";
+                        topSum.style.border = isPassed ? "1px solid #48bb78" : "1px solid #f56565";
+                        topSum.innerHTML = (isPassed ? "🎉 Passed! " : "❌ Try Again. ") + "Score: " + score + "% (" + correct + "/" + total + ")";
+                    }
+
+                    // Show Question Feedback
+                    lesson.quiz.questions.forEach((q, i) => {
+                        var selected = document.querySelector('input[name="q-' + i + '"]:checked');
+                        var answerIndex = selected ? parseInt(selected.value) : -1;
+                        var isQCorrect = (answerIndex === q.answer_index);
+
+                        // Highlight the question block
+                        var qBlock = document.getElementById('q-block-' + i);
+                        if (qBlock) {
+                            qBlock.style.borderLeft = isQCorrect ? "4px solid #48bb78" : "4px solid #f56565";
+                            qBlock.style.background = isQCorrect ? "rgba(72, 187, 120, 0.05)" : "rgba(245, 101, 101, 0.05)";
+                        }
+
+                        // Highlight options
+                        q.options.forEach((o, oIdx) => {
+                            var lbl = document.getElementById('label-' + i + '-' + oIdx);
+                            if (lbl) {
+                                if (oIdx === q.answer_index) {
+                                    lbl.style.background = "#c6f6d5";
+                                    lbl.style.borderColor = "#48bb78";
+                                    lbl.innerHTML += " ✓";
+                                } else if (oIdx === answerIndex && !isQCorrect) {
+                                    lbl.style.background = "#fed7d7";
+                                    lbl.style.borderColor = "#f56565";
+                                    lbl.innerHTML += " ✗";
+                                }
+                                // Disable radio
+                                var rad = lbl.querySelector('input');
+                                if (rad) rad.disabled = true;
+                            }
+                        });
+
+                        // Show explanation
+                        var explDiv = document.getElementById('expl-' + i);
+                        if (explDiv) {
+                            explDiv.style.display = 'block';
+                            explDiv.innerHTML = "<strong>Explanation:</strong> " + (q.explanation || "The correct answer is " + q.options[q.answer_index] + ".");
+                        }
+                    });
+
+                    if (isPassed) {
+                        var btnText = isMastered ? 'CONTINUE TO DASHBOARD ➔' : 'ENTER PRACTICE TEST ➔';
+                        var btnAction = isMastered ? 'window.showSection(\'l-dashboard\')' : 'window.startPractice()';
+                        var mainText = isMastered ? '✅ COMPLETED!' : '🎯 QUIZ PASSED!';
+                        var subText = isMastered ?
+                            'Congratulations! You have mastered the ' + window.formatToolName(toolId) + ' lesson.' :
+                            'Excellent! You meet the requirements. Now, let\'s apply what you\'ve learned in the practice test.';
+
+                        resHtml = '<div class="result-card pass">' +
+                            '<div class="icon">' + (isMastered ? '🏆' : '✨') + '</div>' +
+                            '<h2>' + mainText + '</h2>' +
+                            '<div class="score">' + score + '%</div>' +
+                            '<p>' + subText + '</p>' +
+                            '<button class="l-btn" style="background:#48bb78; color:white; font-weight:bold; padding:12px 24px" onclick="' + btnAction + '; window.loadLearningData();">' + btnText + '</button>' +
+                            '</div>';
+
+                        if (subBtn) subBtn.style.display = 'none';
+                    } else {
+                        resHtml = '<div class="result-card fail">' +
+                            '<div class="icon">❌</div>' +
+                            '<h2>TRY AGAIN</h2>' +
+                            '<div class="score">' + score + '%</div>' +
+                            '<p>You need at least ' + passingThreshold + '% to pass. Review the lesson content and try the quiz again!</p>' +
+                            '<button class="l-btn" style="background:#f56565; color:white; font-weight:bold; padding:12px 24px" onclick="window.reloadLessonForQuiz(\'' + toolId + '\')">TRY QUIZ AGAIN</button>' +
+                            '</div>';
+                    }
+                    fb.innerHTML = resHtml;
+
+                    // Add a "Detailed Review" header above the questions
+                    var wrapper = document.getElementById('quiz-questions-wrapper');
+                    if (wrapper && !document.getElementById('review-header')) {
+                        var header = document.createElement('h4');
+                        header.id = 'review-header';
+                        header.innerHTML = "📖 Detailed Review";
+                        header.style.marginTop = "20px";
+                        header.style.borderTop = "1px solid #eee";
+                        header.style.paddingTop = "10px";
+                        wrapper.parentNode.insertBefore(header, wrapper);
+                    }
+
+                    // Scroll to the TOP of the quiz area so they see the score and report first
+                    var quizArea = document.getElementById('quiz-area');
+                    if (quizArea) {
+                        quizArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                }
+                window.loadLearningData();
+            });
+        }
+
+        window.reloadLessonForQuiz = function (toolId) {
+            loadLesson(toolId);
+        };
+
+        var currentExerciseId = null;
+        var currentCriteria = {};
+
+        window.startPractice = function () {
+            var toolId = window.LearningState.currentToolId;
+            if (!toolId) return;
+
+            window.fusionSend('getExercises', { tool_id: toolId }, function (data) {
+                if (!data.exercises || data.exercises.length === 0) {
+                    // Check if it's a theory-only tool with a quiz
+                    window.fusionSend('getLesson', { tool_id: toolId }, function (lesson) {
+                        if (lesson.quiz && lesson.quiz.questions && lesson.quiz.questions.length > 0) {
+                            window.renderQuizInPractice(lesson);
+                        } else {
+                            window.renderExercises(data);
+                        }
+                    });
+                } else {
+                    window.renderExercises(data);
+                }
+            });
+        }
+
+        window.renderQuizInPractice = function (lesson) {
+            document.getElementById('practice-title').textContent = "Quiz: " + window.formatToolName(window.LearningState.currentToolId);
+            var html = '<div class="quiz-container">';
+            html += '<p style="margin-bottom:15px; font-size:13px; color:#666">Please answer all questions to complete the knowledge check (' + (lesson.quiz ? lesson.quiz.passing_score : 70) + '% required).</p>';
+
+            if (lesson.quiz && lesson.quiz.questions) {
+                lesson.quiz.questions.forEach((q, qIdx) => {
+                    html += '<div class="quiz-question" id="p-q-block-' + qIdx + '">';
+                    html += '<p><strong>Q' + (qIdx + 1) + ':</strong> ' + q.question + '</p>';
+                    html += '<div class="options-list">';
+                    q.options.forEach((opt, oIdx) => {
+                        html += '<label class="opt-label" id="p-label-' + qIdx + '-' + oIdx + '">';
+                        html += '<input type="radio" name="p-q-' + qIdx + '" value="' + oIdx + '" onchange="window.highlightPracticeOption(' + qIdx + ',' + oIdx + ')"> ';
+                        html += opt;
+                        html += '</label>';
+                    });
+                    html += '</div>';
+                    html += '<div id="p-expl-' + qIdx + '" class="quiz-explanation" style="display:none; margin-top:10px; font-size:12px; font-style:italic; padding:8px; background:rgba(0,0,0,0.05); border-radius:4px;"></div>';
+                    html += '</div>';
+                });
+            }
+            html += '</div>';
+
+            document.getElementById('practice-body').innerHTML = html;
+
+            // Customize buttons for quiz
+            document.querySelector('#l-practice .l-btn').style.display = 'none'; // Hide "Check Work"
+
+            // Add or show a quiz submit button
+            var existingSub = document.getElementById('quiz-submit-btn');
+            if (!existingSub) {
+                existingSub = document.createElement('button');
+                existingSub.id = 'quiz-submit-btn';
+                existingSub.className = 'l-btn';
+                existingSub.textContent = 'Submit Quiz Answers';
+                document.getElementById('l-practice').appendChild(existingSub);
+            }
+            existingSub.style.display = 'block';
+            existingSub.onclick = function () {
+                var correct = 0;
+                var items = lesson.quiz ? lesson.quiz.questions : [];
+                var total = items.length;
+                if (total === 0) return;
+
+                items.forEach((q, i) => {
+                    var sel = document.querySelector('input[name="p-q-' + i + '"]:checked');
+                    if (sel && parseInt(sel.value) === q.answer_index) correct++;
+                });
+
+                var score = Math.round((correct / total) * 100);
+                const threshold = 70;
+
+                var fb = document.getElementById('feedback-area');
+                if (fb) {
+                    fb.style.display = 'block';
+                    fb.innerHTML = 'Submitting...';
+                }
+
+                const thresholdNum = lesson.quiz ? (lesson.quiz.passing_score || 70) : 70;
+                console.log("Submitting practice quiz:", { score: score, threshold: thresholdNum });
+
+                window.fusionSend('submitQuiz', { tool_id: lesson.tool_id, score: parseInt(score), passing_threshold: thresholdNum }, function (res) {
+                    var result = res ? (res.result || (res.passed !== undefined ? res : null)) : null;
+
+                    if (!result || res.error) {
+                        if (fb) fb.innerHTML = '<div style="color:red; padding:10px">Error parsing results from system.</div>';
+                        return;
+                    }
+
+                    // Show logic for detailed review in practice mode too
+                    var isPassedVal = !!result.passed;
+                    var isMasteredStatus = !!result.mastered;
+
+                    // Detailed question-by-question feedback
+                    items.forEach((q, i) => {
+                        var sel = document.querySelector('input[name="p-q-' + i + '"]:checked');
+                        var answerIndex = sel ? parseInt(sel.value) : -1;
+                        var isQCorrect = (answerIndex === q.answer_index);
+
+                        var qBlock = document.getElementById('p-q-block-' + i);
+                        if (qBlock) {
+                            qBlock.style.borderLeft = isQCorrect ? "4px solid #48bb78" : "4px solid #f56565";
+                            qBlock.style.background = isQCorrect ? "rgba(72, 187, 120, 0.05)" : "rgba(245, 101, 101, 0.05)";
+                        }
+
+                        q.options.forEach((o, oIdx) => {
+                            var lbl = document.getElementById('p-label-' + i + '-' + oIdx);
+                            if (lbl) {
+                                if (oIdx === q.answer_index) {
+                                    lbl.style.background = "#c6f6d5";
+                                    lbl.style.borderColor = "#48bb78";
+                                    lbl.innerHTML += " ✓";
+                                } else if (oIdx === answerIndex && !isQCorrect) {
+                                    lbl.style.background = "#fed7d7";
+                                    lbl.style.borderColor = "#f56565";
+                                    lbl.innerHTML += " ✗";
+                                }
+                                var rad = lbl.querySelector('input');
+                                if (rad) rad.disabled = true;
+                            }
+                        });
+
+                        var explDiv = document.getElementById('p-expl-' + i);
+                        if (explDiv) {
+                            explDiv.style.display = 'block';
+                            explDiv.innerHTML = "<strong>Explanation:</strong> " + (q.explanation || "The correct answer is " + q.options[q.answer_index] + ".");
+                        }
+                    });
+
+                    var resHtml = '';
+                    if (isPassedVal) {
+                        var btnText = isMasteredStatus ? 'CONTINUE TO DASHBOARD ➔' : 'START PRACTICAL EXERCISE ➔';
+                        var btnAction = isMasteredStatus ? 'window.showSection(\'l-dashboard\')' : 'window.showSection(\'l-lesson\')';
+                        var mainText = isMasteredStatus ? '✅ COMPLETED!' : '🎯 QUIZ PASSED!';
+
+                        resHtml = '<div class="result-card pass">' +
+                            '<div class="icon">' + (isMasteredStatus ? '🏆' : '✨') + '</div>' +
+                            '<h2>' + mainText + '</h2>' +
+                            '<div class="score">' + score + '%</div>' +
+                            '<p>Well done! You have passed the knowledge check.</p>' +
+                            '<button class="l-btn" style="background:#48bb78; color:white; font-weight:bold; padding:12px 24px" onclick="' + btnAction + '; window.loadLearningData();">' + btnText + '</button>' +
+                            '</div>';
+
+                        if (existingSub) existingSub.style.display = 'none';
+                    } else {
+                        resHtml = '<div class="result-card fail">' +
+                            '<div class="icon">❌</div>' +
+                            '<h2>TRY AGAIN</h2>' +
+                            '<div class="score">' + score + '%</div>' +
+                            '<p>You need at least ' + thresholdNum + '% to pass. Review the lesson and try the quiz again!</p>' +
+                            '<button class="l-btn" style="background:#f56565; color:white; font-weight:bold; padding:12px 24px" onclick="window.startPractice()">TRY QUIZ AGAIN</button>' +
+                            '</div>';
+                    }
+
+                    if (fb) {
+                        fb.innerHTML = resHtml;
+                        fb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                    window.loadLearningData();
+                });
+            };
+
+            window.showSection('l-practice');
+            document.getElementById('feedback-area').style.display = 'none';
+        }
+
+        window.finishQuizSession = function (toolId, mastered) {
+            if (mastered || toolId === 'fusion_overview') {
+                showSection('l-dashboard');
+            } else {
+                // If not mastered, it means practice is needed. Go back to lesson so they can start practice.
+                showSection('l-lesson');
+            }
+            loadLearningData();
+        };
+
+        window.highlightPracticeOption = function (qIdx, oIdx) {
+            document.querySelectorAll('label[id^="p-label-' + qIdx + '-"]').forEach(l => l.classList.remove('selected'));
+            document.getElementById('p-label-' + qIdx + '-' + oIdx).classList.add('selected');
+        };
+
+        window.renderExercises = function (data) {
+            var toolId = window.LearningState.currentToolId;
+            // Restore standard practice view
+            document.querySelector('#l-practice .l-btn').style.display = 'block'; // Show "Check Work"
+            var qSub = document.getElementById('quiz-submit-btn');
+            if (qSub) qSub.style.display = 'none';
+
+            document.getElementById('practice-title').textContent = "Practice: " + window.formatToolName(toolId);
+            var html = '';
+            if (data.exercises && data.exercises.length > 0) {
+                var ex = data.exercises[0]; // Simple: take first exercise
+                window.LearningState.currentExerciseId = ex.id; // Store in global state!
+                window.LearningState.currentCriteria = ex.validation_criteria; // Store criteria
+
+                html += '<div style="margin-bottom:15px"><strong>' + ex.title + '</strong><p>' + ex.description + '</p>';
+                if (ex.instructions) {
+                    html += '<ul>';
+                    ex.instructions.forEach(inst => html += '<li>' + inst + '</li>');
+                    html += '</ul>';
+                }
+                html += '</div>';
+            } else {
+                html = "No exercises available.";
+            }
+            document.getElementById('practice-body').innerHTML = html;
+            showSection('l-practice');
+            document.getElementById('feedback-area').style.display = 'none';
+
+            // Start Real-Time Monitoring
+            if (ex && ex.validation_criteria) {
+                window.isMonitoring = true;
+                document.getElementById('live-ai-suggestion').classList.add('visible');
+                document.getElementById('suggestion-text').innerHTML = "I am observing your work in real-time. Start drawing and I'll help you!";
+
+                // Construct requirements if not present, or use existing
+                const requirements = ex.requirements || { sketch: { line_count: ex.validation_criteria.line_count || 0 } };
+                window.fusionSend('startMonitoring', { exercise_id: ex.id, requirements: requirements });
+            }
+        }
+
+        window.checkWork = function () {
+            var fb = document.getElementById('feedback-area');
+            if (fb) {
+                fb.style.display = 'block';
+                fb.innerHTML = 'Analyzing...';
+            }
+
+            // Send tool_id and exercise_id so backend can save progress
+            var payload = {
+                tool_id: window.LearningState.currentToolId,
+                exercise_id: window.LearningState.currentExerciseId,
+                criteria: window.LearningState.currentCriteria
+            };
+
+            fusionSend('validateWork', payload, function (res) {
+                if (!fb) return;
+                fb.innerHTML = '';
+
+                var color = res.passed ? '#48bb78' : '#e53e3e';
+                var isMastered = !!res.mastered;
+                var resHtml = '';
+
+                if (res.passed) {
+                    var btnText = 'FINISH LESSON & UNLOCK NEXT ➔';
+                    var btnAction = 'window.finishExercise()';
+                    var mainHeader = isMastered ? '🏆 LESSON MASTERED!' : '✨ PRACTICE PASSED!';
+                    var subHeader = isMastered ?
+                        'Amazing work! You have fully mastered ' + window.formatToolName(window.LearningState.currentToolId) + '.' :
+                        'Great job! You have successfully completed the practice exercise.';
+
+                    resHtml = '<div class="result-card pass">' +
+                        '<div class="icon">🏆</div>' +
+                        '<h2>' + mainHeader + '</h2>' +
+                        '<div class="score">' + (res.score || 0) + '/100</div>' +
+                        '<p>' + subHeader + '</p>';
+
+                    if (res.feedback && res.feedback.length > 0) {
+                        resHtml += '<div style="text-align:left; background:rgba(255,255,255,0.5); padding:10px; border-radius:8px; margin-bottom:15px; font-size:12px">';
+                        resHtml += '<strong>Successes:</strong><ul style="margin:5px 0; padding-left:15px">';
+                        res.feedback.forEach(f => resHtml += '<li>' + f.replace('✓ ', '') + '</li>');
+                        resHtml += '</ul></div>';
+                    }
+
+                    resHtml += '<button class="l-btn" style="background:#48bb78; color:white; font-weight:bold; padding:12px 24px" onclick="' + btnAction + '">' + btnText + '</button>' +
+                        '</div>';
+                } else {
+                    resHtml = '<div class="result-card fail">' +
+                        '<div class="icon">📝</div>' +
+                        '<h2>NEEDS WORK</h2>' +
+                        '<div class="score">' + (res.score || 0) + '/100</div>' +
+                        '<p>Keep trying! You need at least 70/100 to pass this practice exercise.</p>';
+
+                    if (res.errors && res.errors.length > 0) {
+                        resHtml += '<div style="text-align:left; background:rgba(255,255,255,0.5); padding:10px; border-radius:8px; margin-bottom:15px; font-size:12px">';
+                        resHtml += '<strong>Issues to fix:</strong><ul style="margin:5px 0; padding-left:15px">';
+                        res.errors.forEach(f => resHtml += '<li style="color:#c53030">' + f.replace('✗ ', '') + '</li>');
+                        resHtml += '</ul></div>';
+                    }
+
+                    resHtml += '<button class="l-btn" style="background:#f56565; color:white; font-weight:bold; padding:12px 24px" onclick="window.retryPractice()">TRY AGAIN</button>' +
+                        '</div>';
+                }
+                fb.innerHTML = resHtml;
+                fb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+        }
+
+        window.retryPractice = function () {
+            if (confirm("This will clear your current workspace so you can start the exercise fresh. Continue?")) {
+                window.fusionSend('clearWorkspace', {}, function (res) {
+                    // Hide feedback area
+                    document.getElementById('feedback-area').style.display = 'none';
+
+                    // Restart the exercise (this re-renders instructions and restarts monitoring)
+                    window.startPractice();
+                });
+            }
+        }
+
+        window.finishExercise = function () {
+            showSection('l-dashboard');
+            window.loadLearningData();
+        }
+
+        window.resumeLearning = function () {
+            if (window.LearningState.currentToolId) window.loadLesson(window.LearningState.currentToolId);
+            else {
+                // If no tool, pick first unmastered
+                window.fusionSend('getCurriculum', {}, function (data) {
+                    if (data.tools && data.tools.length > 0) window.loadLesson(data.tools[0].id);
+                });
+            }
+        }
+
+        window.formatToolName = function (id) {
+            return id ? id.replace(/_/g, ' ').toUpperCase() : '';
+        }
+
+        // --- Event Listeners for Observer ---
+        // This function is called by Python when an event happens
+        window.fusionJavaScriptHandler = {
+            handle: function (action, data) {
+                // Dispatches custom events from Python
+                // We don't have a direct handle function in standard Fusion API like this, 
+                // usually Python returns to the Promise. 
+                // However, Python can call `palette.sendInfoToHTML(action, data)`
+                // which triggers the `window.addEventListener('message', ...)` or specific Fusion events.
+            }
+        };
+
+        // Show bubble function
+        let bubbleTimeout;
+        function showVoiceBubble(text, duration = 8000) {
+            const bubble = document.getElementById('voice-feedback-bubble');
+            if (bubble) {
+                bubble.innerHTML = text;
+                bubble.classList.add('visible');
+
+                clearTimeout(bubbleTimeout);
+                if (duration > 0) {
+                    bubbleTimeout = setTimeout(() => {
+                        bubble.classList.remove('visible');
+                    }, duration);
+                }
+            }
+        }
+
+        let waveTimeout;
+        function animateVoiceWave(level) {
+            const spans = document.querySelectorAll('#voice-wave span');
+            if (level < 2) return;
+
+            const scale = Math.min(1 + (level / 5), 4.0);
+            spans.forEach(s => {
+                s.style.animation = 'none';
+                s.style.height = (10 * scale) + 'px';
+            });
+
+            clearTimeout(waveTimeout);
+            waveTimeout = setTimeout(() => {
+                spans.forEach(s => {
+                    s.style.height = '10px';
+                    s.style.animation = 'wave-anim 1s infinite ease-in-out';
+                });
+            }, 150);
+        }
+
+
+        document.getElementById('prompt').addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        // ---------------------------------------------------------
+        // Voice Interaction Logic (Server-Side)
+        // ---------------------------------------------------------
+
+        let isListening = false;
+        let hasGreeted = false; // Track if we've done the welcome msg
+        let synth = window.speechSynthesis;
+
+        function toggleVoice() {
+            // If already listening, simple toggle OFF (Stop & Process)
+            if (isListening) {
+                stopListening();
+                return;
+            }
+
+            // If NOT listening, we are starting...
+            // Check if we need to greet first
+            if (!hasGreeted) {
+                // Set flag immediately so we don't loop
+                hasGreeted = true;
+
+                // Show "Speaking" state visually? Or just wait.
+                // We'll update UI to Active but maybe with a different color? 
+                // For now, keep it simple.
+
+                // Speak Greeting -> Then Start Recording
+                speakResponse("Hi! I am your Fusion AI Assistant. Tell me what problems you are facing.", function () {
+                    startListening();
+                });
+            } else {
+                // Subsequent clicks: just start recording immediately
+                startListening();
+            }
+        }
+
+        function startListening() {
+            isListening = true;
+            updateVoiceUI(true);
+
+            // Send request to Python to start Native Recorder
+            window.fusionSend('toggleVoiceRecording', { active: true });
+        }
+
+        function stopListening() {
+            isListening = false;
+            updateVoiceUI(false);
+
+            // Send request to Python to stop, save, transcribe, and answer
+            window.fusionSend('toggleVoiceRecording', { active: false });
+        }
+
+        function updateVoiceUI(listening) {
+            const fab = document.getElementById('voice-assistant-fab');
+            const wave = document.getElementById('voice-wave');
+            const icon = document.getElementById('mic-icon');
+
+            if (listening) {
+                fab.classList.add('active');
+                wave.classList.remove('hidden');
+                icon.style.display = 'none';
+            } else {
+                fab.classList.remove('active');
+                wave.classList.add('hidden');
+                icon.style.display = 'block';
+            }
+        }
+
+        function speakResponse(text, onEndCallback) {
+            if (!synth) {
+                if (onEndCallback) onEndCallback();
+                return;
+            }
+
+            // Cancel any current speech
+            synth.cancel();
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.volume = 1;
+            utterance.rate = 1.0;
+            utterance.pitch = 1.0;
+
+            // Voice Selection (English)
+            const voices = synth.getVoices();
+            const preferredVoice = voices.find(v => v.name.includes("Google US English")) ||
+                voices.find(v => v.name.includes("Microsoft David")) ||
+                voices[0];
+
+            if (preferredVoice) utterance.voice = preferredVoice;
+
+            // Handle Callback when done speaking
+            if (onEndCallback) {
+                utterance.onend = function (event) {
+                    onEndCallback();
+                };
+                utterance.onerror = function (event) {
+                    // Fallback in case of error
+                    console.error("TTS Error:", event);
+                    onEndCallback();
+                };
+            }
+
+            synth.speak(utterance);
+        }
+
+
+
+        window.refreshEcoStats = function () {
+            var materialSelect = document.getElementById('eco-material');
+            var selectedMaterial = materialSelect ? materialSelect.value : 'Steel';
+
+            // Show loading state
+            var btn = document.querySelector('button[onclick="refreshEcoStats()"]');
+            var originalText = btn ? btn.innerText : 'Refresh Data';
+            if (btn) btn.innerText = 'Analyzing...';
+
+            window.fusionSend('refreshEcoStats', { material: selectedMaterial }, function (data) {
+                if (btn) btn.innerText = originalText;
+
+                if (data.ok) {
+                    // Update UI with new values
+                    document.getElementById('eco-cost').innerText = '$' + (data.cost_usd || 0);
+
+                    // Format mass nicely
+                    var mass = data.mass_kg || 0;
+                    if (mass < 1) {
+                        document.getElementById('eco-mass').innerText = Math.round(mass * 1000) + 'g';
+                    } else {
+                        document.getElementById('eco-mass').innerText = mass + 'kg';
+                    }
+
+                    document.getElementById('eco-co2').innerText = data.co2_kg || 0;
+                    document.getElementById('eco-filament').innerText = (data.filament_g || 0) + 'g';
+
+                    // Update Eco Score Bar
+                    var score = data.eco_score || 50;
+                    var bar = document.getElementById('eco-bar');
+                    if (bar) {
+                        bar.style.width = score + '%';
+                        // Color scale: Green (high score) -> Red (low score)
+                        // Actually eco score usually means higher is better for environment? 
+                        // Let's assume 100 is best.
+                        if (score > 70) bar.style.background = '#48bb78';
+                        else if (score > 40) bar.style.background = '#ecc94b';
+                        else bar.style.background = '#e53e3e';
+                    }
+
+                    // Recommendation
+                    var rec = document.getElementById('eco-recommendation');
+                    if (rec) {
+                        if (score > 80) rec.innerHTML = '🌱 <b>Great Choice!</b> This design has a low environmental impact.';
+                        else if (score > 50) rec.innerHTML = '⚖️ <b>Balanced.</b> Consider reducing volume to save material.';
+                        else rec.innerHTML = '⚠️ <b>High Impact.</b> Try a lighter material or optimize geometry.';
+                    }
+                } else {
+                    console.error("Eco Refresh Failed:", data.error);
+                    var rec = document.getElementById('eco-recommendation');
+                    if (rec) rec.innerHTML = '❌ Error calculating stats. Ensure a body exists.';
+                }
+            });
+        };
+
+        // Initialize
+        loadLearningData();
+    </script>
+</body>
+
+</html>
